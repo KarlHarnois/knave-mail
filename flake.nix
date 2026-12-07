@@ -2,8 +2,11 @@
   description = "knave-mail, a fast keyboard-driven email client";
 
   inputs = {
-    knave.url = "github:knave-lang/knave/v0.18.0";
-    nixpkgs.follows = "knave/nixpkgs";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    knave = {
+      url = "github:knave-lang/knave/v0.18.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     design-system = {
       url = "github:KarlHarnois/design-system";
       inputs.knave.follows = "knave";
@@ -12,45 +15,44 @@
 
   outputs =
     {
+      self,
       knave,
       nixpkgs,
       design-system,
       ...
     }:
+    let
+      forEachSystem =
+        build:
+        nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
+          system: build system nixpkgs.legacyPackages.${system}
+        );
+    in
     {
-      devShells = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
-        system:
+      packages = forEachSystem (
+        system: pkgs: {
+          default = pkgs.callPackage ./nix/package.nix {
+            knave = knave.packages.${system}.default;
+            designSystem = design-system.packages.${system}.default;
+          };
+        }
+      );
+
+      devShells = forEachSystem (
+        system: pkgs:
         let
-          pkgs = nixpkgs.legacyPackages.${system};
-          webviewLibraries = [
-            pkgs.gtk3
-            pkgs.webkitgtk_4_1
-            pkgs.libsoup_3
-            pkgs.glib
-            pkgs.dbus
-            pkgs.cairo
-            pkgs.pango
-            pkgs.gdk-pixbuf
-            pkgs.atk
-            pkgs.harfbuzz
-            pkgs.openssl
-          ];
+          knaveMail = self.packages.${system}.default;
         in
         {
           default = pkgs.mkShell {
+            inputsFrom = [ knaveMail ];
             packages = [
-              knave.packages.${system}.default
-              pkgs.cargo
-              pkgs.rustc
               pkgs.clippy
               pkgs.rustfmt
-              pkgs.pkg-config
-              pkgs.bun
               pkgs.xvfb-run
-            ]
-            ++ webviewLibraries;
+            ];
             DESIGN_SYSTEM = design-system.packages.${system}.default;
-            LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath webviewLibraries;
+            LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath knaveMail.buildInputs;
           };
         }
       );
