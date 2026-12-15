@@ -27,6 +27,11 @@
 let
   version = "0.1.0";
 
+  frontendDependenciesHashes = {
+    x86_64-linux = "sha256-PJ+mnRO6hO2qu1jnuddiaiPg7ooO5bXbb9Wz9klJbpg=";
+    aarch64-linux = "sha256-s/Skkd32MSg2LXPqVbbAsCIdSsqat6Yyj0WzXc0aCng=";
+  };
+
   frontendDependencies = stdenvNoCC.mkDerivation {
     pname = "knave-mail-frontend-dependencies";
     inherit version;
@@ -56,7 +61,7 @@ let
 
     dontFixup = true;
     outputHashMode = "recursive";
-    outputHash = "sha256-PJ+mnRO6hO2qu1jnuddiaiPg7ooO5bXbb9Wz9klJbpg=";
+    outputHash = frontendDependenciesHashes.${stdenvNoCC.hostPlatform.system};
   };
 
   vendoredCrates = rustPlatform.importCargoLock { lockFile = ../Cargo.lock; };
